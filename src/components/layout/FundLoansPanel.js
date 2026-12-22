@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { HandCoins, Plus, Eye, Check, Pencil, X, AlertTriangle } from 'lucide-react';
+import { HandCoins, Plus, Eye, Check, Pencil, X, AlertTriangle, Trash2 } from 'lucide-react';
 import { useWorkspaceStore } from '@/lib/store/useWorkspaceStore';
 import { createClient } from '@/lib/supabase/client';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
@@ -71,6 +71,8 @@ export default function FundLoansPanel() {
   const [editRepayId, setEditRepayId] = useState(null);
   const [erAmount, setErAmount] = useState('');
   const [erDate, setErDate] = useState('');
+  const [confirmDeleteLoanId, setConfirmDeleteLoanId] = useState(null);
+  const [confirmDeleteRepayId, setConfirmDeleteRepayId] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -270,6 +272,36 @@ export default function FundLoansPanel() {
     setEditRepayId(null);
   };
 
+  const removeLoan = async (id) => {
+    setConfirmDeleteLoanId(null);
+    if (historyId === id) { setHistoryId(null); setEditingLoan(false); setEditRepayId(null); }
+    if (isDemo) {
+      const nextLoans = loans.filter((l) => l.id !== id);
+      setLoans(nextLoans); saveDemo(loansKey, nextLoans);
+      const nextRepayments = repayments.filter((r) => r.loan_id !== id);
+      setRepayments(nextRepayments); saveDemo(repaymentsKey, nextRepayments);
+      toast.success('Loan deleted');
+      return;
+    }
+    const { error } = await createClient().from('fund_loans').delete().eq('id', id);
+    if (error) { toast.error('Could not delete', error.message); return; }
+    toast.success('Loan deleted');
+  };
+
+  const removeRepayment = async (id) => {
+    setConfirmDeleteRepayId(null);
+    if (editRepayId === id) setEditRepayId(null);
+    if (isDemo) {
+      const next = repayments.filter((r) => r.id !== id);
+      setRepayments(next); saveDemo(repaymentsKey, next);
+      toast.success('Repayment deleted');
+      return;
+    }
+    const { error } = await createClient().from('fund_loan_repayments').delete().eq('id', id);
+    if (error) { toast.error('Could not delete', error.message); return; }
+    toast.success('Repayment deleted');
+  };
+
   const tKey = 'var(--color-text-primary, #E2EEFF)';
   const tSub = 'var(--color-text-tertiary, #6C82A3)';
   const card = {
@@ -401,33 +433,53 @@ export default function FundLoansPanel() {
         {activeLoans.length === 0 ? (
           <div style={{ padding: 24, textAlign: 'center', color: tSub, fontSize: 12.5, fontStyle: 'italic' }}>Nothing out on loan right now.</div>
         ) : activeLoans.map((l) => (
-          <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--color-divider, rgba(255,255,255,0.06))' }}>
-            <div style={{ width: 32, height: 32, borderRadius: '50%', flexShrink: 0, background: 'rgba(91,155,255,0.18)', color: '#5B9BFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>
-              {nameOf(l.member_id).charAt(0).toUpperCase()}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: tKey, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(l.member_id)}</div>
-              <div style={{ fontSize: 10.5, color: l.overdue ? '#EF4444' : tSub, display: 'flex', alignItems: 'center', gap: 3 }}>
-                {l.overdue && <AlertTriangle size={10} />}
-                {l.overdue ? 'Overdue — due was ' : 'Due '}{fmtDate(l.dueAt)}
+          <div key={l.id} style={{ borderBottom: '1px solid var(--color-divider, rgba(255,255,255,0.06))' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px' }}>
+              <div style={{ width: 32, height: 32, borderRadius: '50%', flexShrink: 0, background: 'rgba(91,155,255,0.18)', color: '#5B9BFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>
+                {nameOf(l.member_id).charAt(0).toUpperCase()}
               </div>
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: tKey, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{money(l.balance)}</div>
-            <button
-              onClick={() => setHistoryId(l.id)}
-              title="View repayment history"
-              style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Eye size={14} />
-            </button>
-            {canEdit && (
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: tKey, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(l.member_id)}</div>
+                <div style={{ fontSize: 10.5, color: l.overdue ? '#EF4444' : tSub, display: 'flex', alignItems: 'center', gap: 3 }}>
+                  {l.overdue && <AlertTriangle size={10} />}
+                  {l.overdue ? 'Overdue — due was ' : 'Due '}{fmtDate(l.dueAt)}
+                </div>
+              </div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: tKey, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{money(l.balance)}</div>
               <button
-                onClick={() => openRepay(l)}
-                title="Log a repayment"
-                style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(91,155,255,0.18)', color: '#5B9BFF', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                onClick={() => setHistoryId(l.id)}
+                title="View repayment history"
+                style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
-                <Plus size={14} />
+                <Eye size={14} />
               </button>
+              {canEdit && (
+                <button
+                  onClick={() => openRepay(l)}
+                  title="Log a repayment"
+                  style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(91,155,255,0.18)', color: '#5B9BFF', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Plus size={14} />
+                </button>
+              )}
+              {canEdit && (
+                <button
+                  onClick={() => setConfirmDeleteLoanId(l.id)}
+                  title="Delete this loan"
+                  style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(239,68,68,0.14)', color: '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Trash2 size={13} />
+                </button>
+              )}
+            </div>
+            {confirmDeleteLoanId === l.id && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px 12px' }}>
+                <span style={{ fontSize: 11.5, color: '#EF4444', fontWeight: 600, flex: 1, lineHeight: 1.4 }}>
+                  Delete {nameOf(l.member_id)}&rsquo;s {money(l.principal)} loan and all its repayments? This can&rsquo;t be undone.
+                </span>
+                <button className="fund-btn" style={{ height: 30, fontSize: 11.5, background: 'linear-gradient(135deg,#B91C1C,#EF4444)', border: 'none', color: '#fff', flexShrink: 0 }} onClick={() => removeLoan(l.id)}>Delete</button>
+                <button className="fund-btn" style={{ height: 30, fontSize: 11.5, flexShrink: 0 }} onClick={() => setConfirmDeleteLoanId(null)}>Cancel</button>
+              </div>
             )}
           </div>
         ))}
@@ -441,15 +493,35 @@ export default function FundLoansPanel() {
             <span style={{ fontSize: 13, fontWeight: 800, color: tKey }}>Repaid ({repaidLoans.length})</span>
           </div>
           {repaidLoans.map((l) => (
-            <div key={l.id} onClick={() => setHistoryId(l.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--color-divider, rgba(255,255,255,0.06))', cursor: 'pointer' }}>
-              <div style={{ width: 32, height: 32, borderRadius: '50%', flexShrink: 0, background: 'rgba(34,197,94,0.18)', color: '#22C55E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>
-                {nameOf(l.member_id).charAt(0).toUpperCase()}
+            <div key={l.id} style={{ borderBottom: '1px solid var(--color-divider, rgba(255,255,255,0.06))' }}>
+              <div onClick={() => setHistoryId(l.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', cursor: 'pointer' }}>
+                <div style={{ width: 32, height: 32, borderRadius: '50%', flexShrink: 0, background: 'rgba(34,197,94,0.18)', color: '#22C55E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>
+                  {nameOf(l.member_id).charAt(0).toUpperCase()}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: tKey, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(l.member_id)}</div>
+                  <div style={{ fontSize: 10.5, color: tSub }}>Issued {fmtDate(l.issued_at)}</div>
+                </div>
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#22C55E', display: 'inline-flex', alignItems: 'center', gap: 3 }}><Check size={12} /> {money(l.totalRepayable)}</span>
+                {canEdit && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setConfirmDeleteLoanId(l.id); }}
+                    title="Delete this loan"
+                    style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(239,68,68,0.14)', color: '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                )}
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: tKey, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(l.member_id)}</div>
-                <div style={{ fontSize: 10.5, color: tSub }}>Issued {fmtDate(l.issued_at)}</div>
-              </div>
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#22C55E', display: 'inline-flex', alignItems: 'center', gap: 3 }}><Check size={12} /> {money(l.totalRepayable)}</span>
+              {confirmDeleteLoanId === l.id && (
+                <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px 12px' }}>
+                  <span style={{ fontSize: 11.5, color: '#EF4444', fontWeight: 600, flex: 1, lineHeight: 1.4 }}>
+                    Delete {nameOf(l.member_id)}&rsquo;s repaid {money(l.principal)} loan and all its repayments? This can&rsquo;t be undone.
+                  </span>
+                  <button className="fund-btn" style={{ height: 30, fontSize: 11.5, background: 'linear-gradient(135deg,#B91C1C,#EF4444)', border: 'none', color: '#fff', flexShrink: 0 }} onClick={() => removeLoan(l.id)}>Delete</button>
+                  <button className="fund-btn" style={{ height: 30, fontSize: 11.5, flexShrink: 0 }} onClick={() => setConfirmDeleteLoanId(null)}>Cancel</button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -522,7 +594,7 @@ export default function FundLoansPanel() {
       </Modal>
 
       {/* Loan history */}
-      <Modal isOpen={!!historyId} onClose={() => { setHistoryId(null); setEditingLoan(false); setEditRepayId(null); }} title={historyLoan ? `${nameOf(historyLoan.member_id)}'s loan` : 'Loan'} maxWidth="440px">
+      <Modal isOpen={!!historyId} onClose={() => { setHistoryId(null); setEditingLoan(false); setEditRepayId(null); setConfirmDeleteLoanId(null); setConfirmDeleteRepayId(null); }} title={historyLoan ? `${nameOf(historyLoan.member_id)}'s loan` : 'Loan'} maxWidth="440px">
         {historyLoan && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {editingLoan ? (
@@ -567,7 +639,17 @@ export default function FundLoansPanel() {
                   <span style={{ fontSize: 13, fontWeight: 800, color: historyLoan.balance > 0 ? tKey : '#22C55E' }}>{historyLoan.balance > 0 ? money(historyLoan.balance) : 'Fully repaid'}</span>
                 </div>
                 {canEdit && (
-                  <button className="fund-btn" style={{ height: 26, fontSize: 10.5 }} onClick={openEditLoan}><Pencil size={10} /> Edit loan terms</button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button className="fund-btn" style={{ height: 26, fontSize: 10.5 }} onClick={openEditLoan}><Pencil size={10} /> Edit loan terms</button>
+                    <button className="fund-btn" style={{ height: 26, fontSize: 10.5, background: 'rgba(239,68,68,0.14)', border: 'none', color: '#EF4444' }} onClick={() => setConfirmDeleteLoanId(historyLoan.id)}><Trash2 size={10} /> Delete loan</button>
+                  </div>
+                )}
+                {confirmDeleteLoanId === historyLoan.id && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(239,68,68,0.25)' }}>
+                    <span style={{ fontSize: 11, color: '#EF4444', fontWeight: 600, flex: 1 }}>Delete this loan and all its repayments?</span>
+                    <button className="fund-btn" style={{ height: 26, fontSize: 11, padding: '0 10px', background: 'linear-gradient(135deg,#B91C1C,#EF4444)', border: 'none', color: '#fff', flexShrink: 0 }} onClick={() => removeLoan(historyLoan.id)}>Delete</button>
+                    <button className="fund-btn" style={{ height: 26, fontSize: 11, padding: '0 10px', flexShrink: 0 }} onClick={() => setConfirmDeleteLoanId(null)}>Cancel</button>
+                  </div>
                 )}
               </div>
             )}
@@ -579,22 +661,34 @@ export default function FundLoansPanel() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 240, overflowY: 'auto' }}>
                   {historyRepayments.map((r) => (
-                    <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 9, background: 'rgba(255,255,255,0.03)' }}>
-                      {editRepayId === r.id ? (
-                        <>
-                          <input className="fund-input" style={{ height: 30, flex: 1 }} type="number" inputMode="decimal" autoFocus value={erAmount} onChange={(e) => setErAmount(e.target.value)} placeholder="Amount" />
-                          <input className="fund-input" style={{ height: 30, flex: 1 }} type="date" value={erDate} onChange={(e) => setErDate(e.target.value)} />
-                          <button onClick={saveRepayEdit} disabled={!hasAmount(erAmount)} title="Save" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(34,197,94,0.16)', color: '#22C55E', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Check size={13} /></button>
-                          <button onClick={() => setEditRepayId(null)} title="Cancel" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={13} /></button>
-                        </>
-                      ) : (
-                        <>
-                          <span style={{ fontSize: 12, color: tSub, flex: 1 }}>{fmtDate(r.created_at)}</span>
-                          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-success-text, #22C55E)', fontVariantNumeric: 'tabular-nums' }}>+{money(r.amount)}</span>
-                          {canEdit && (
-                            <button onClick={() => openRepayEdit(r)} title="Edit this repayment" style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Pencil size={10} /></button>
-                          )}
-                        </>
+                    <div key={r.id} style={{ borderRadius: 9, background: 'rgba(255,255,255,0.03)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px' }}>
+                        {editRepayId === r.id ? (
+                          <>
+                            <input className="fund-input" style={{ height: 30, flex: 1 }} type="number" inputMode="decimal" autoFocus value={erAmount} onChange={(e) => setErAmount(e.target.value)} placeholder="Amount" />
+                            <input className="fund-input" style={{ height: 30, flex: 1 }} type="date" value={erDate} onChange={(e) => setErDate(e.target.value)} />
+                            <button onClick={saveRepayEdit} disabled={!hasAmount(erAmount)} title="Save" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(34,197,94,0.16)', color: '#22C55E', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Check size={13} /></button>
+                            <button onClick={() => setEditRepayId(null)} title="Cancel" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={13} /></button>
+                          </>
+                        ) : (
+                          <>
+                            <span style={{ fontSize: 12, color: tSub, flex: 1 }}>{fmtDate(r.created_at)}</span>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-success-text, #22C55E)', fontVariantNumeric: 'tabular-nums' }}>+{money(r.amount)}</span>
+                            {canEdit && (
+                              <button onClick={() => { setConfirmDeleteRepayId(null); openRepayEdit(r); }} title="Edit this repayment" style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Pencil size={10} /></button>
+                            )}
+                            {canEdit && (
+                              <button onClick={() => setConfirmDeleteRepayId(r.id)} title="Delete this repayment" style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(239,68,68,0.14)', color: '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={10} /></button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                      {confirmDeleteRepayId === r.id && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px 7px' }}>
+                          <span style={{ fontSize: 11, color: '#EF4444', fontWeight: 600, flex: 1 }}>Delete this {money(r.amount)} repayment?</span>
+                          <button className="fund-btn" style={{ height: 24, fontSize: 10.5, padding: '0 9px', background: 'linear-gradient(135deg,#B91C1C,#EF4444)', border: 'none', color: '#fff', flexShrink: 0 }} onClick={() => removeRepayment(r.id)}>Delete</button>
+                          <button className="fund-btn" style={{ height: 24, fontSize: 10.5, padding: '0 9px', flexShrink: 0 }} onClick={() => setConfirmDeleteRepayId(null)}>Cancel</button>
+                        </div>
                       )}
                     </div>
                   ))}

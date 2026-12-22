@@ -78,6 +78,7 @@ export default function FundContributorsPanel({ type }) {
   const [ecDate, setEcDate] = useState('');
   const [ecNote, setEcNote] = useState('');
   const [ecProjectId, setEcProjectId] = useState('');
+  const [confirmDeleteContribId, setConfirmDeleteContribId] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -269,6 +270,20 @@ export default function FundContributorsPanel({ type }) {
     toast.success('Saved');
   };
 
+  const removeContribution = async (id) => {
+    setConfirmDeleteContribId(null);
+    if (editContribId === id) setEditContribId(null);
+    if (isDemo) {
+      const next = contributions.filter((c) => c.id !== id);
+      setContributions(next); saveDemo(contributionsKey, next);
+      toast.success('Entry deleted');
+      return;
+    }
+    const { error } = await createClient().from('fund_contributions').delete().eq('id', id);
+    if (error) { toast.error('Could not delete', error.message); return; }
+    toast.success('Entry deleted');
+  };
+
   // Everything about a deleted contributor goes with them — their logged
   // contributions are removed too, not just unlinked (fund_contributions.
   // contributor_id cascades). An ACR-sourced investor who's still in
@@ -402,7 +417,7 @@ export default function FundContributorsPanel({ type }) {
       </div>
 
       {/* History modal */}
-      <Modal isOpen={!!historyId} onClose={() => setHistoryId(null)} title={historyContributor ? `${historyContributor.name}'s contributions` : 'Contributions'} maxWidth="440px">
+      <Modal isOpen={!!historyId} onClose={() => { setHistoryId(null); setEditContribId(null); setConfirmDeleteContribId(null); }} title={historyContributor ? `${historyContributor.name}'s contributions` : 'Contributions'} maxWidth="440px">
         {historyContributor && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -443,42 +458,56 @@ export default function FundContributorsPanel({ type }) {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
                 {historyList.map((c) => (
-                  <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)' }}>
-                    {editContribId === c.id ? (
-                      <>
-                        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                          <input className="fund-input" style={{ height: 30 }} type="number" inputMode="decimal" autoFocus value={ecAmount} onChange={(e) => setEcAmount(e.target.value)} placeholder="Amount" />
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <input className="fund-input" style={{ height: 30, flex: 1 }} type="date" value={ecDate} onChange={(e) => setEcDate(e.target.value)} />
-                            <input className="fund-input" style={{ height: 30, flex: 1 }} value={ecNote} onChange={(e) => setEcNote(e.target.value)} placeholder="Note" />
+                  <div key={c.id} style={{ borderRadius: 10, background: 'rgba(255,255,255,0.03)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px' }}>
+                      {editContribId === c.id ? (
+                        <>
+                          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <input className="fund-input" style={{ height: 30 }} type="number" inputMode="decimal" autoFocus value={ecAmount} onChange={(e) => setEcAmount(e.target.value)} placeholder="Amount" />
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <input className="fund-input" style={{ height: 30, flex: 1 }} type="date" value={ecDate} onChange={(e) => setEcDate(e.target.value)} />
+                              <input className="fund-input" style={{ height: 30, flex: 1 }} value={ecNote} onChange={(e) => setEcNote(e.target.value)} placeholder="Note" />
+                            </div>
+                            <select className="fund-input" style={{ height: 30 }} value={ecProjectId} onChange={(e) => setEcProjectId(e.target.value)}>
+                              <option value="">General fund — not earmarked</option>
+                              {projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                            </select>
                           </div>
-                          <select className="fund-input" style={{ height: 30 }} value={ecProjectId} onChange={(e) => setEcProjectId(e.target.value)}>
-                            <option value="">General fund — not earmarked</option>
-                            {projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-                          </select>
-                        </div>
-                        <button onClick={saveContribEdit} disabled={saving || !hasAmount(ecAmount)} title="Save" style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(34,197,94,0.16)', color: '#22C55E', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <Check size={14} />
-                        </button>
-                        <button onClick={() => setEditContribId(null)} title="Cancel" style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <X size={14} />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12.5, fontWeight: 700, color: tKey }}>
-                            {c.project_id ? (projectName(c.project_id) || 'A project') : 'General fund'}
-                          </div>
-                          <div style={{ fontSize: 10.5, color: tSub }}>{fmtDate(c.created_at)}{c.description ? ` · ${c.description}` : ''}</div>
-                        </div>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--color-success-text, #22C55E)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>+{money(c.amount)}</div>
-                        {canEdit && (
-                          <button onClick={() => openContribEdit(c)} title="Edit this contribution" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Pencil size={11} />
+                          <button onClick={saveContribEdit} disabled={saving || !hasAmount(ecAmount)} title="Save" style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(34,197,94,0.16)', color: '#22C55E', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <Check size={14} />
                           </button>
-                        )}
-                      </>
+                          <button onClick={() => setEditContribId(null)} title="Cancel" style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <X size={14} />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 12.5, fontWeight: 700, color: tKey }}>
+                              {c.project_id ? (projectName(c.project_id) || 'A project') : 'General fund'}
+                            </div>
+                            <div style={{ fontSize: 10.5, color: tSub }}>{fmtDate(c.created_at)}{c.description ? ` · ${c.description}` : ''}</div>
+                          </div>
+                          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--color-success-text, #22C55E)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>+{money(c.amount)}</div>
+                          {canEdit && (
+                            <button onClick={() => { setConfirmDeleteContribId(null); openContribEdit(c); }} title="Edit this contribution" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Pencil size={11} />
+                            </button>
+                          )}
+                          {canEdit && (
+                            <button onClick={() => setConfirmDeleteContribId(c.id)} title="Delete this contribution" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(239,68,68,0.14)', color: '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Trash2 size={11} />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    {confirmDeleteContribId === c.id && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px 8px' }}>
+                        <span style={{ fontSize: 11, color: '#EF4444', fontWeight: 600, flex: 1 }}>Delete this {money(c.amount)} entry?</span>
+                        <button className="fund-btn" style={{ height: 26, fontSize: 11, padding: '0 10px', background: 'linear-gradient(135deg,#B91C1C,#EF4444)', border: 'none', color: '#fff', flexShrink: 0 }} onClick={() => removeContribution(c.id)}>Delete</button>
+                        <button className="fund-btn" style={{ height: 26, fontSize: 11, padding: '0 10px', flexShrink: 0 }} onClick={() => setConfirmDeleteContribId(null)}>Cancel</button>
+                      </div>
                     )}
                   </div>
                 ))}

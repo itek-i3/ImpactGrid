@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Repeat, Plus, Eye, Check, Pencil, X, Boxes } from 'lucide-react';
+import { Repeat, Plus, Eye, Check, Pencil, X, Boxes, Trash2 } from 'lucide-react';
 import { useWorkspaceStore } from '@/lib/store/useWorkspaceStore';
 import { createClient } from '@/lib/supabase/client';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
@@ -57,6 +57,8 @@ export default function FundInstallmentsPanel() {
   const [editContribId, setEditContribId] = useState(null);
   const [ecAmount, setEcAmount] = useState('');
   const [ecDate, setEcDate] = useState('');
+  const [confirmDeleteContribId, setConfirmDeleteContribId] = useState(null);
+  const [baselineHistoryFor, setBaselineHistoryFor] = useState(null); // { project, member }
 
   useEffect(() => {
     let cancelled = false;
@@ -233,6 +235,20 @@ export default function FundInstallmentsPanel() {
     setEditContribId(null);
   };
 
+  const removeContribution = async (id) => {
+    setConfirmDeleteContribId(null);
+    if (editContribId === id) setEditContribId(null);
+    if (isDemo) {
+      const next = contributions.filter((c) => c.id !== id);
+      setContributions(next); saveDemo(contributionsKey, next);
+      toast.success('Entry deleted');
+      return;
+    }
+    const { error } = await createClient().from('fund_contributions').delete().eq('id', id);
+    if (error) { toast.error('Could not delete', error.message); return; }
+    toast.success('Entry deleted');
+  };
+
   const tKey = 'var(--color-text-primary, #E2EEFF)';
   const tSub = 'var(--color-text-tertiary, #6C82A3)';
   const card = {
@@ -369,7 +385,11 @@ export default function FundInstallmentsPanel() {
                     <div style={{ padding: 20, textAlign: 'center', color: tSub, fontSize: 12.5, fontStyle: 'italic' }}>No members yet.</div>
                   ) : (
                     bRows.map(({ member, total, paidThisMonth }) => (
-                      <div key={member.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--color-divider, rgba(255,255,255,0.06))' }}>
+                      <div
+                        key={member.id}
+                        onClick={() => { setEditContribId(null); setConfirmDeleteContribId(null); setBaselineHistoryFor({ project, member }); }}
+                        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--color-divider, rgba(255,255,255,0.06))', cursor: 'pointer' }}
+                      >
                         <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, background: 'rgba(147,51,234,0.18)', color: '#9333EA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
                           {member.name.charAt(0).toUpperCase()}
                         </div>
@@ -382,9 +402,16 @@ export default function FundInstallmentsPanel() {
                           </div>
                         </div>
                         <div style={{ fontSize: 13, fontWeight: 800, color: tKey, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{money(total)}</div>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setEditContribId(null); setConfirmDeleteContribId(null); setBaselineHistoryFor({ project, member }); }}
+                          title="View baseline payment history"
+                          style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                        >
+                          <Eye size={14} />
+                        </button>
                         {canEdit && (
                           <button
-                            onClick={() => openBaselineLog(project, member)}
+                            onClick={(e) => { e.stopPropagation(); openBaselineLog(project, member); }}
                             title="Log this member's baseline for this project"
                             style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(147,51,234,0.16)', color: '#9333EA', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                           >
@@ -403,7 +430,7 @@ export default function FundInstallmentsPanel() {
       </div>
 
       {/* History modal */}
-      <Modal isOpen={!!historyId} onClose={() => { setHistoryId(null); setEditContribId(null); }} title={historyMember ? `${historyMember.name}'s instalments` : 'Instalments'} maxWidth="420px">
+      <Modal isOpen={!!historyId} onClose={() => { setHistoryId(null); setEditContribId(null); setConfirmDeleteContribId(null); }} title={historyMember ? `${historyMember.name}'s instalments` : 'Instalments'} maxWidth="420px">
         {historyMember && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -418,24 +445,36 @@ export default function FundInstallmentsPanel() {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
                 {historyList.map((c) => (
-                  <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)' }}>
-                    {editContribId === c.id ? (
-                      <>
-                        <input className="fund-input" style={{ height: 30, flex: 1 }} type="number" inputMode="decimal" autoFocus value={ecAmount} onChange={(e) => setEcAmount(e.target.value)} placeholder="Amount" />
-                        <input className="fund-input" style={{ height: 30, flex: 1 }} type="date" value={ecDate} onChange={(e) => setEcDate(e.target.value)} />
-                        <button onClick={saveContribEdit} disabled={!hasAmount(ecAmount)} title="Save" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(34,197,94,0.16)', color: '#22C55E', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Check size={13} /></button>
-                        <button onClick={() => setEditContribId(null)} title="Cancel" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={13} /></button>
-                      </>
-                    ) : (
-                      <>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12, color: tSub }}>{fmtDate(c.created_at)}</div>
-                        </div>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--color-success-text, #22C55E)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>+{money(c.amount)}</div>
-                        {canEdit && (
-                          <button onClick={() => openContribEdit(c)} title="Edit this instalment" style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Pencil size={10} /></button>
-                        )}
-                      </>
+                  <div key={c.id} style={{ borderRadius: 10, background: 'rgba(255,255,255,0.03)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px' }}>
+                      {editContribId === c.id ? (
+                        <>
+                          <input className="fund-input" style={{ height: 30, flex: 1 }} type="number" inputMode="decimal" autoFocus value={ecAmount} onChange={(e) => setEcAmount(e.target.value)} placeholder="Amount" />
+                          <input className="fund-input" style={{ height: 30, flex: 1 }} type="date" value={ecDate} onChange={(e) => setEcDate(e.target.value)} />
+                          <button onClick={saveContribEdit} disabled={!hasAmount(ecAmount)} title="Save" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(34,197,94,0.16)', color: '#22C55E', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Check size={13} /></button>
+                          <button onClick={() => setEditContribId(null)} title="Cancel" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={13} /></button>
+                        </>
+                      ) : (
+                        <>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 12, color: tSub }}>{fmtDate(c.created_at)}</div>
+                          </div>
+                          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--color-success-text, #22C55E)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>+{money(c.amount)}</div>
+                          {canEdit && (
+                            <button onClick={() => { setConfirmDeleteContribId(null); openContribEdit(c); }} title="Edit this instalment" style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Pencil size={10} /></button>
+                          )}
+                          {canEdit && (
+                            <button onClick={() => setConfirmDeleteContribId(c.id)} title="Delete this instalment" style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(239,68,68,0.14)', color: '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={10} /></button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    {confirmDeleteContribId === c.id && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px 8px' }}>
+                        <span style={{ fontSize: 11, color: '#EF4444', fontWeight: 600, flex: 1 }}>Delete this {money(c.amount)} instalment?</span>
+                        <button className="fund-btn" style={{ height: 24, fontSize: 10.5, padding: '0 9px', background: 'linear-gradient(135deg,#B91C1C,#EF4444)', border: 'none', color: '#fff', flexShrink: 0 }} onClick={() => removeContribution(c.id)}>Delete</button>
+                        <button className="fund-btn" style={{ height: 24, fontSize: 10.5, padding: '0 9px', flexShrink: 0 }} onClick={() => setConfirmDeleteContribId(null)}>Cancel</button>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -443,6 +482,72 @@ export default function FundInstallmentsPanel() {
             )}
           </div>
         )}
+      </Modal>
+
+      {/* Project baseline history modal */}
+      <Modal
+        isOpen={!!baselineHistoryFor}
+        onClose={() => { setBaselineHistoryFor(null); setEditContribId(null); setConfirmDeleteContribId(null); }}
+        title={baselineHistoryFor ? `${baselineHistoryFor.member.name} · ${baselineHistoryFor.project.title}` : 'Baseline payments'}
+        maxWidth="420px"
+      >
+        {baselineHistoryFor && (() => {
+          const list = contributions
+            .filter((c) => c.member_id === baselineHistoryFor.member.id && c.project_id === baselineHistoryFor.project.id && c.category === 'project_baseline')
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+          const sum = list.reduce((s, c) => s + num(c.amount), 0);
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ width: 30, height: 30, borderRadius: 9, background: 'rgba(147,51,234,0.18)', color: '#9333EA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Boxes size={15} /></div>
+                <div>
+                  <div style={{ fontSize: 11, color: tSub }}>{money(baselineHistoryFor.project.baseline_monthly_amount)}/month baseline</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: tKey, fontVariantNumeric: 'tabular-nums' }}>KSh <NumberTicker value={sum} /></div>
+                </div>
+              </div>
+              {list.length === 0 ? (
+                <div style={{ fontSize: 12.5, color: tSub, fontStyle: 'italic' }}>No baseline payments logged yet.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
+                  {list.map((c) => (
+                    <div key={c.id} style={{ borderRadius: 10, background: 'rgba(255,255,255,0.03)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px' }}>
+                        {editContribId === c.id ? (
+                          <>
+                            <input className="fund-input" style={{ height: 30, flex: 1 }} type="number" inputMode="decimal" autoFocus value={ecAmount} onChange={(e) => setEcAmount(e.target.value)} placeholder="Amount" />
+                            <input className="fund-input" style={{ height: 30, flex: 1 }} type="date" value={ecDate} onChange={(e) => setEcDate(e.target.value)} />
+                            <button onClick={saveContribEdit} disabled={!hasAmount(ecAmount)} title="Save" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(34,197,94,0.16)', color: '#22C55E', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Check size={13} /></button>
+                            <button onClick={() => setEditContribId(null)} title="Cancel" style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 7, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={13} /></button>
+                          </>
+                        ) : (
+                          <>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 12, color: tSub }}>{fmtDate(c.created_at)}{c.description ? ` · ${c.description}` : ''}</div>
+                            </div>
+                            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--color-success-text, #22C55E)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>+{money(c.amount)}</div>
+                            {canEdit && (
+                              <button onClick={() => { setConfirmDeleteContribId(null); openContribEdit(c); }} title="Edit this baseline payment" style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(255,255,255,0.06)', color: tSub, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Pencil size={10} /></button>
+                            )}
+                            {canEdit && (
+                              <button onClick={() => setConfirmDeleteContribId(c.id)} title="Delete this baseline payment" style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(239,68,68,0.14)', color: '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={10} /></button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                      {confirmDeleteContribId === c.id && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px 8px' }}>
+                          <span style={{ fontSize: 11, color: '#EF4444', fontWeight: 600, flex: 1 }}>Delete this {money(c.amount)} payment?</span>
+                          <button className="fund-btn" style={{ height: 24, fontSize: 10.5, padding: '0 9px', background: 'linear-gradient(135deg,#B91C1C,#EF4444)', border: 'none', color: '#fff', flexShrink: 0 }} onClick={() => removeContribution(c.id)}>Delete</button>
+                          <button className="fund-btn" style={{ height: 24, fontSize: 10.5, padding: '0 9px', flexShrink: 0 }} onClick={() => setConfirmDeleteContribId(null)}>Cancel</button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </Modal>
 
       {/* Log an instalment — just the amount, for whoever's row was clicked */}

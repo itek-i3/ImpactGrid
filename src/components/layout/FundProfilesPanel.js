@@ -1,15 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { IdCard, Search, Check, Repeat, Boxes, HandCoins, AlertTriangle } from 'lucide-react';
+import { IdCard, Search, Check, Repeat, Boxes, HandCoins, AlertTriangle, Trash2 } from 'lucide-react';
 import { useWorkspaceStore } from '@/lib/store/useWorkspaceStore';
 import { createClient } from '@/lib/supabase/client';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
+import { useToast } from '@/components/ui/Toast';
 import Modal from '@/components/ui/Modal';
 import { NumberTicker } from '@/components/magicui/number-ticker';
 import {
-  money, num, byMember, membershipPaid, isPaidMember, CATEGORY_LABEL,
-  loanBalance, loanTotalRepayable, loanDueDate, isLoanOverdue, loadDemo,
+  money, num, canEditFund, byMember, membershipPaid, isPaidMember, CATEGORY_LABEL,
+  loanBalance, loanTotalRepayable, loanDueDate, isLoanOverdue, loadDemo, saveDemo,
   DEMO_MEMBERS_SEED, DEMO_CONTRIBUTIONS_SEED, DEMO_PROJECTS_SEED, DEMO_SETTINGS_SEED, DEMO_LOANS_SEED, DEMO_LOAN_REPAYMENTS_SEED,
 } from '@/lib/fund/shared';
 
@@ -19,9 +20,11 @@ const fmtDate = (v) => v ? new Date(v).toLocaleDateString('en-GB', { day: 'numer
 // them (fee status, instalments, projects backed, loans) read off the same
 // ledgers and brought together in one place instead of across five tabs.
 export default function FundProfilesPanel() {
-  const { workspace, activeAgencyId, isDemo, setCurrentView } = useWorkspaceStore();
+  const { workspace, activeAgencyId, agencies, isDemo, setCurrentView } = useWorkspaceStore();
+  const toast = useToast();
   const isMobile = useIsMobile();
   const agencyId = workspace?.agency_id || activeAgencyId || null;
+  const canEdit = canEditFund(agencies, activeAgencyId, isDemo);
   const membersKey = `demo-fund-members-${agencyId || 'x'}`;
   const contributionsKey = `demo-fund-contributions-${agencyId || 'x'}`;
   const settingsKey = `demo-fund-settings-${agencyId || 'x'}`;
@@ -37,6 +40,7 @@ export default function FundProfilesPanel() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState(null);
+  const [confirmDeleteContribId, setConfirmDeleteContribId] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +86,19 @@ export default function FundProfilesPanel() {
 
   const membershipFee = num(settings?.membership_fee);
   const projectName = (id) => projects.find((p) => p.id === id)?.title || 'A project';
+
+  const removeContribution = async (id) => {
+    setConfirmDeleteContribId(null);
+    if (isDemo) {
+      const next = contributions.filter((c) => c.id !== id);
+      setContributions(next); saveDemo(contributionsKey, next);
+      toast.success('Entry deleted');
+      return;
+    }
+    const { error } = await createClient().from('fund_contributions').delete().eq('id', id);
+    if (error) { toast.error('Could not delete', error.message); return; }
+    toast.success('Entry deleted');
+  };
 
   const profiles = useMemo(() => members.map((m) => {
     const history = contributions.filter((c) => c.member_id === m.id).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -204,7 +221,7 @@ export default function FundProfilesPanel() {
       </div>
 
       {/* Full profile */}
-      <Modal isOpen={!!openProfile} onClose={() => setOpenId(null)} title={openProfile?.name || 'Profile'} maxWidth="520px">
+      <Modal isOpen={!!openProfile} onClose={() => { setOpenId(null); setConfirmDeleteContribId(null); }} title={openProfile?.name || 'Profile'} maxWidth="520px">
         {openProfile && (() => {
           const p = openProfile;
           const feeDone = p.paidToFee >= membershipFee;
@@ -339,15 +356,27 @@ export default function FundProfilesPanel() {
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
                     {p.history.slice(0, 10).map((c) => (
-                      <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 9, background: 'rgba(255,255,255,0.03)' }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 600, color: tKey }}>
-                            {CATEGORY_LABEL[c.category] || c.category}
-                            {c.project_id && <span style={{ color: tSub, fontWeight: 500 }}> · {projectName(c.project_id)}</span>}
+                      <div key={c.id} style={{ borderRadius: 9, background: 'rgba(255,255,255,0.03)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px' }}>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 12, fontWeight: 600, color: tKey }}>
+                              {CATEGORY_LABEL[c.category] || c.category}
+                              {c.project_id && <span style={{ color: tSub, fontWeight: 500 }}> · {projectName(c.project_id)}</span>}
+                            </div>
+                            <div style={{ fontSize: 10.5, color: tSub }}>{fmtDate(c.created_at)}</div>
                           </div>
-                          <div style={{ fontSize: 10.5, color: tSub }}>{fmtDate(c.created_at)}</div>
+                          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--color-success-text, #22C55E)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>+{money(c.amount)}</div>
+                          {canEdit && (
+                            <button onClick={() => setConfirmDeleteContribId(c.id)} title="Delete this entry" style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, border: 'none', background: 'rgba(239,68,68,0.14)', color: '#EF4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={10} /></button>
+                          )}
                         </div>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--color-success-text, #22C55E)', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>+{money(c.amount)}</div>
+                        {confirmDeleteContribId === c.id && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px 7px' }}>
+                            <span style={{ fontSize: 11, color: '#EF4444', fontWeight: 600, flex: 1 }}>Delete this {money(c.amount)} entry?</span>
+                            <button className="fund-btn" style={{ height: 24, fontSize: 10.5, padding: '0 9px', background: 'linear-gradient(135deg,#B91C1C,#EF4444)', border: 'none', color: '#fff', flexShrink: 0 }} onClick={() => removeContribution(c.id)}>Delete</button>
+                            <button className="fund-btn" style={{ height: 24, fontSize: 10.5, padding: '0 9px', flexShrink: 0 }} onClick={() => setConfirmDeleteContribId(null)}>Cancel</button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -365,6 +394,12 @@ export default function FundProfilesPanel() {
           color: var(--color-text-primary); font-family: inherit; outline: none; transition: .12s;
         }
         .fund-input:focus { border-color: var(--color-border-active); box-shadow: 0 0 0 3px rgba(48,108,236,.12); }
+        .fund-btn {
+          display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px; border-radius: 10px;
+          border: 1px solid var(--color-border); background: var(--color-bg-tertiary); color: var(--color-text-primary);
+          font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; white-space: nowrap; transition: .12s;
+        }
+        .fund-btn:hover { border-color: var(--color-border-active); }
       `}</style>
     </div>
   );
