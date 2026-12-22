@@ -8,6 +8,13 @@
 // to its id. Nothing is ever a separately-stored balance.
 
 export const money = (v) => new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', maximumFractionDigits: 0 }).format(Number(v) || 0);
+export const moneyCompact = (v) => {
+  const n = Number(v) || 0;
+  const abs = Math.abs(n);
+  if (abs >= 1e6) return `KSh ${(n / 1e6).toFixed(abs >= 10e6 ? 0 : 2).replace(/\.?0+$/, '')}M`;
+  if (abs >= 1e3) return `KSh ${(n / 1e3).toFixed(abs >= 10e3 ? 0 : 1).replace(/\.0$/, '')}K`;
+  return money(n);
+};
 export const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? 0 : Number(v));
 // `num('')` and `num('0')` both come back 0, so a bare `!num(v)` check can't
 // tell "nothing typed" from "they typed zero" — this does, for amount fields

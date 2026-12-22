@@ -8,31 +8,33 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useToast } from '@/components/ui/Toast';
 import { NumberTicker } from '@/components/magicui/number-ticker';
 import {
-  money, num, canEditFund, loadDemo, saveDemo, byProject,
+  money, num, canEditFund, loadDemo, saveDemo, byProject, totalOf, loanBalance,
   reserveBalance, loansOpsBalance, fundAccountBalance,
   DEMO_CONTRIBUTIONS_SEED, DEMO_SETTINGS_SEED, DEMO_LOANS_SEED, DEMO_LOAN_REPAYMENTS_SEED, DEMO_PROJECTS_SEED,
 } from '@/lib/fund/shared';
 
+const ACCENT = '#5B9BFF';
+
 // The member handbook's §5: money meant for one purpose is never used for
 // another, so the fund keeps four separate ledgers. None of these balances
-// is stored — each is derived live from fund_contributions (and, for Loan,
-// fund_loans/fund_loan_repayments too) the same way every other total in
-// ImpactFund is.
+// is stored — each is derived live from fund_contributions (and, for
+// Loans & Operations, fund_loans/fund_loan_repayments too) the same way
+// every other total in ImpactFund is.
 const ACCOUNTS_INFO = [
   {
-    key: 'reserve', label: 'Reserve', tint: '#F5A623', Icon: ShieldAlert,
+    key: 'reserve', label: 'Reserve', tint: ACCENT, Icon: ShieldAlert,
     filledBy: 'Membership contributions only, after setup costs',
     usedFor: 'Emergencies affecting the fund',
     neverFor: 'Projects or loans',
   },
   {
-    key: 'loansOps', label: 'Loan', tint: '#22C55E', Icon: HandCoins,
+    key: 'loansOps', label: 'Loans & Operations', tint: ACCENT, Icon: HandCoins,
     filledBy: '30% of the monthly contribution, plus loan repayments',
     usedFor: 'Member loans — all of it lendable',
     neverFor: 'Projects',
   },
   {
-    key: 'fund', label: 'Fund Account', tint: '#5B9BFF', Icon: Wallet,
+    key: 'fund', label: 'Fund Account', tint: ACCENT, Icon: Wallet,
     filledBy: 'Unearmarked investor & donor money, plus 70% of the monthly contribution',
     usedFor: 'Bigger projects the fund invests in directly',
     neverFor: 'Loans or the monthly contribution’s other 30%',
@@ -113,6 +115,9 @@ export default function FundAccountsPanel() {
     .filter((p) => p.balance > 0)
     .sort((a, b) => b.balance - a.balance), [projects, contributions]);
   const projectTotal = projectRows.reduce((s, p) => s + p.balance, 0);
+  const inAccountsToday = balances.reserve + balances.loansOps + balances.fund + projectTotal;
+  const totalRaised = useMemo(() => totalOf(contributions), [contributions]);
+  const outOnLoan = useMemo(() => loans.reduce((s, l) => s + loanBalance(l, repayments), 0), [loans, repayments]);
 
   const openEditSettings = () => {
     setSetupInput(String(num(settings?.setup_costs)));
@@ -142,12 +147,35 @@ export default function FundAccountsPanel() {
     <div style={{ maxWidth: 1080, margin: '0 auto', padding: isMobile ? '14px 16px 40px' : '16px 28px 40px' }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
-        <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(20,184,166,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#14B8A6' }}>
+        <div style={{ width: 42, height: 42, borderRadius: 12, background: `${ACCENT}26`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: ACCENT }}>
           <Layers size={22} />
         </div>
         <div>
           <div style={{ fontSize: 19, fontWeight: 800, color: tKey, letterSpacing: '-.02em' }}>Accounts</div>
           <div style={{ fontSize: 12.5, color: tSub }}>Four ledgers — money meant for one purpose is never used for another</div>
+        </div>
+      </div>
+
+      <div className="dash-card" style={{ ...card, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 28, flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 200 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: tSub, textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 8 }}>In the accounts today</div>
+          <div style={{ fontSize: isMobile ? 28 : 34, fontWeight: 800, color: tKey, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums', lineHeight: 1, marginBottom: 14 }}>
+            {money(inAccountsToday)}
+          </div>
+          <div style={{ display: 'flex', height: 8, borderRadius: 99, overflow: 'hidden', background: 'rgba(255,255,255,0.06)' }}>
+            {[
+              { v: balances.reserve, c: 'rgba(255,255,255,0.18)' },
+              { v: balances.loansOps, c: 'rgba(91,155,255,0.45)' },
+              { v: balances.fund, c: '#E2EEFF' },
+              { v: projectTotal, c: ACCENT },
+            ].filter((s) => s.v > 0).map((s, i) => (
+              <div key={i} style={{ flex: s.v, background: s.c }} />
+            ))}
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap' }}>
+          <RuleStat label="Raised, all-time" value={money(totalRaised)} />
+          <RuleStat label="Out on loan" value={money(outOnLoan)} />
         </div>
       </div>
 
@@ -198,7 +226,7 @@ export default function FundAccountsPanel() {
       {/* Project accounts */}
       <div className="dash-card" style={{ ...card, padding: 0, overflow: 'hidden' }}>
         <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--color-divider, rgba(255,255,255,0.06))', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, background: 'rgba(147,51,234,0.16)', color: '#9333EA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, background: `${ACCENT}26`, color: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Boxes size={14} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -221,7 +249,7 @@ export default function FundAccountsPanel() {
             {projectRows.map((p) => (
               <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 18px', borderBottom: '1px solid var(--color-divider, rgba(255,255,255,0.06))' }}>
                 <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, color: tKey, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
-                <span style={{ fontSize: 9.5, fontWeight: 700, color: tSub, textTransform: 'uppercase', letterSpacing: '.04em' }}>{p.status}</span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: tKey, background: 'rgba(255,255,255,0.08)', borderRadius: 999, padding: '3px 9px', textTransform: 'capitalize' }}>{p.status}</span>
                 <div style={{ fontSize: 13, fontWeight: 800, color: tKey, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{money(p.balance)}</div>
               </div>
             ))}

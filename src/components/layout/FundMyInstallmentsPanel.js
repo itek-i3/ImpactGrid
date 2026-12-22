@@ -162,7 +162,7 @@ export default function FundMyInstallmentsPanel() {
               {projectDues.map((d) => (
                 <InstalmentCard
                   key={d.project.id}
-                  icon={<Boxes size={16} />} iconTint="#9333EA" title={d.project.title}
+                  icon={<Boxes size={16} />} iconTint="#5B9BFF" title={d.project.title}
                   subtitle={`${money(d.required)} baseline due each month`}
                   total={d.total} monthsMet={d.monthsMet}
                   paidThisMonth={d.paidThisMonth}

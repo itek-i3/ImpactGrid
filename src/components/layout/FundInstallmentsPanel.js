@@ -390,7 +390,7 @@ export default function FundInstallmentsPanel() {
                         onClick={() => { setEditContribId(null); setConfirmDeleteContribId(null); setBaselineHistoryFor({ project, member }); }}
                         style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid var(--color-divider, rgba(255,255,255,0.06))', cursor: 'pointer' }}
                       >
-                        <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, background: 'rgba(147,51,234,0.18)', color: '#9333EA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
+                        <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, background: 'rgba(91,155,255,0.18)', color: '#5B9BFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
                           {member.name.charAt(0).toUpperCase()}
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
@@ -413,7 +413,7 @@ export default function FundInstallmentsPanel() {
                           <button
                             onClick={(e) => { e.stopPropagation(); openBaselineLog(project, member); }}
                             title="Log this member's baseline for this project"
-                            style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(147,51,234,0.16)', color: '#9333EA', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                            style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 8, border: 'none', background: 'rgba(91,155,255,0.16)', color: '#5B9BFF', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                           >
                             <Plus size={14} />
                           </button>
@@ -499,7 +499,7 @@ export default function FundInstallmentsPanel() {
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 30, height: 30, borderRadius: 9, background: 'rgba(147,51,234,0.18)', color: '#9333EA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Boxes size={15} /></div>
+                <div style={{ width: 30, height: 30, borderRadius: 9, background: 'rgba(91,155,255,0.18)', color: '#5B9BFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Boxes size={15} /></div>
                 <div>
                   <div style={{ fontSize: 11, color: tSub }}>{money(baselineHistoryFor.project.baseline_monthly_amount)}/month baseline</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: tKey, fontVariantNumeric: 'tabular-nums' }}>KSh <NumberTicker value={sum} /></div>

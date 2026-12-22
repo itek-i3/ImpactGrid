@@ -36,6 +36,7 @@ import {
   HandCoins,
   IdCard,
   Layers,
+  CircleUser,
 } from 'lucide-react';
 import { useWorkspaceStore, SIDEBAR_WIDTH, clampSidebarWidth } from '@/lib/store/useWorkspaceStore';
 import { isImpactFundAgency, isFundPlainMember as isFundPlainMemberOf } from '@/lib/fund/shared';
@@ -604,6 +605,18 @@ export default function Sidebar() {
                       >
                         <IdCard size={15} />
                         <span>Profile</span>
+                      </button>
+                      {/* A manager's own dossier — same personal view a plain
+                          member gets, just also reachable from the manager
+                          nav since "Profile" above is the everyone-roster
+                          lookup, not this. */}
+                      <button
+                        className="ig-nav"
+                        onClick={() => { setCurrentView('fundMyProfile'); if (pathname !== '/') router.push('/'); closeMobileSidebar(); }}
+                        style={currentView === 'fundMyProfile' ? { background: 'rgba(48,108,236,0.15)', color: '#7EB3FF' } : {}}
+                      >
+                        <CircleUser size={15} />
+                        <span>My Profile</span>
                       </button>
                     </nav>
 

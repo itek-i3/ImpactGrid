@@ -18,6 +18,7 @@ import {
 } from '@/lib/fund/shared';
 
 const fmtDate = (v) => v ? new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const ACCENT = '#5B9BFF';
 
 export default function FundProjectsPanel() {
   const { workspace, activeAgencyId, agencies, userProfile, isDemo } = useWorkspaceStore();
@@ -483,7 +484,7 @@ export default function FundProjectsPanel() {
                     )}
                   </div>
                   {r.extra > 0 && (
-                    <span style={{ fontSize: 9.5, fontWeight: 700, color: '#9333EA', background: 'rgba(147,51,234,0.14)', borderRadius: 999, padding: '2px 7px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                    <span style={{ fontSize: 9.5, fontWeight: 700, color: ACCENT, background: 'rgba(91,155,255,0.14)', borderRadius: 999, padding: '2px 7px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       +{money(r.extra)} extra
                     </span>
                   )}
@@ -499,10 +500,10 @@ export default function FundProjectsPanel() {
       {projects.length > 0 && (
         <div className="dash-card" style={{ ...card, marginBottom: 18, padding: isMobile ? 14 : 18 }}>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 14 }}>
-            <ProjectStat label="Raised toward projects" value={totalRaisedAcrossProjects} prefix="KSh " Icon={Wallet} tint="#5B9BFF" />
-            <ProjectStat label="Combined goal" value={totalTarget} prefix="KSh " Icon={Target} tint="#14B8A6" />
-            <ProjectStat label="Active projects" value={activeCount} Icon={Boxes} tint="#F5A623" />
-            <ProjectStat label="Member goals set" value={totalPledged} prefix="KSh " Icon={Users} tint="#9333EA" />
+            <ProjectStat label="Raised toward projects" value={totalRaisedAcrossProjects} prefix="KSh " Icon={Wallet} tint={ACCENT} />
+            <ProjectStat label="Combined goal" value={totalTarget} prefix="KSh " Icon={Target} tint={ACCENT} />
+            <ProjectStat label="Active projects" value={activeCount} Icon={Boxes} tint={ACCENT} />
+            <ProjectStat label="Member goals set" value={totalPledged} prefix="KSh " Icon={Users} tint={ACCENT} />
           </div>
         </div>
       )}
@@ -513,7 +514,7 @@ export default function FundProjectsPanel() {
         {PROJECT_STATUSES.map((s) => {
           const n = projects.filter((p) => p.status === s.key).length;
           if (!n) return null;
-          return <Chip key={s.key} active={statusFilter === s.key} onClick={() => setStatusFilter(s.key)} label={`${s.label} (${n})`} tint={s.tint} />;
+          return <Chip key={s.key} active={statusFilter === s.key} onClick={() => setStatusFilter(s.key)} label={`${s.label} (${n})`} />;
         })}
       </div>
 
@@ -541,16 +542,16 @@ export default function FundProjectsPanel() {
             const pledgedTotal = totalPledgedFor(p.id);
             return (
               <div key={p.id}>
-                <MagicCard className="dash-card" style={{ ...card, padding: 14, borderRadius: 14, cursor: 'pointer' }} gradientColor={`${st?.tint || '#5B9BFF'}26`}>
+                <MagicCard className="dash-card" style={{ ...card, padding: 14, borderRadius: 14, cursor: 'pointer' }} gradientColor={`${ACCENT}26`}>
                   <div onClick={() => openDetail(p.id)}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 9.5, fontWeight: 800, color: st?.tint, background: `${st?.tint}22`, borderRadius: 999, padding: '3px 8px', textTransform: 'uppercase', letterSpacing: '.04em' }}>{st?.label}</span>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: tKey, background: 'rgba(255,255,255,0.08)', borderRadius: 999, padding: '3px 9px' }}>{st?.label}</span>
                         {myProjectIds.has(p.id) && (
-                          <span style={{ fontSize: 9.5, fontWeight: 800, color: '#5B9BFF', background: 'rgba(91,155,255,0.16)', borderRadius: 999, padding: '3px 8px', textTransform: 'uppercase', letterSpacing: '.04em' }}>You&rsquo;re backing this</span>
+                          <span style={{ fontSize: 9.5, fontWeight: 800, color: ACCENT, background: 'rgba(91,155,255,0.16)', borderRadius: 999, padding: '3px 8px', textTransform: 'uppercase', letterSpacing: '.04em' }}>You&rsquo;re backing this</span>
                         )}
                       </div>
-                      {pct != null && <ProgressRing pct={pct} size={32} stroke={3} tint={st?.tint || '#5B9BFF'} />}
+                      {pct != null && <ProgressRing pct={pct} size={32} stroke={3} tint={ACCENT} />}
                     </div>
                     <h3 style={{ fontSize: 14, fontWeight: 800, color: tKey, margin: '0 0 4px', letterSpacing: '-.01em', lineHeight: 1.3 }}>{p.title}</h3>
                     {p.summary && (
@@ -576,7 +577,7 @@ export default function FundProjectsPanel() {
                                   style={{
                                     width: 19, height: 19, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                                     fontSize: 8.5, fontWeight: 800, color: '#fff', marginLeft: i === 0 ? 0 : -6, flexShrink: 0,
-                                    background: b.isMember ? '#306CEC' : '#9333EA', border: '2px solid var(--color-bg-secondary, #080f1e)',
+                                    background: b.isMember ? '#5B9BFF' : '#1E4FB8', border: '2px solid var(--color-bg-secondary, #080f1e)',
                                   }}
                                 >
                                   {b.name.slice(0, 1).toUpperCase()}
@@ -595,7 +596,7 @@ export default function FundProjectsPanel() {
                         ) : <span style={{ fontSize: 10, color: tSub, fontStyle: 'italic' }}>{canEdit ? 'No backers yet' : ''}</span>}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                           {pledgedTotal > 0 && (
-                            <span style={{ fontSize: 9.5, fontWeight: 700, color: '#9333EA', background: 'rgba(147,51,234,0.14)', borderRadius: 999, padding: '2px 7px', whiteSpace: 'nowrap' }}>
+                            <span style={{ fontSize: 9.5, fontWeight: 700, color: ACCENT, background: 'rgba(91,155,255,0.14)', borderRadius: 999, padding: '2px 7px', whiteSpace: 'nowrap' }}>
                               {money(pledgedTotal)} pledged
                             </span>
                           )}
@@ -644,7 +645,7 @@ export default function FundProjectsPanel() {
           <Field label="Status">
             <div style={{ display: 'flex', gap: 6 }}>
               {PROJECT_STATUSES.filter((s) => s.key !== 'completed').map((s) => (
-                <Chip key={s.key} active={pStatus === s.key} onClick={() => setPStatus(s.key)} label={s.label} tint={s.tint} />
+                <Chip key={s.key} active={pStatus === s.key} onClick={() => setPStatus(s.key)} label={s.label} />
               ))}
             </div>
             <div style={{ fontSize: 10.5, color: tSub, marginTop: 4 }}>
@@ -686,10 +687,10 @@ export default function FundProjectsPanel() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* Header: ring + status + raised/target */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              {detailPct != null && <ProgressRing pct={detailPct} size={56} stroke={6} tint={PROJECT_STATUS_BY_KEY[detail.status]?.tint || '#5B9BFF'} />}
+              {detailPct != null && <ProgressRing pct={detailPct} size={56} stroke={6} tint={ACCENT} />}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <span style={{ fontSize: 10.5, fontWeight: 800, color: PROJECT_STATUS_BY_KEY[detail.status]?.tint, background: `${PROJECT_STATUS_BY_KEY[detail.status]?.tint}22`, borderRadius: 999, padding: '3px 9px', textTransform: 'uppercase' }}>{PROJECT_STATUS_BY_KEY[detail.status]?.label}</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, color: tKey, background: 'rgba(255,255,255,0.08)', borderRadius: 999, padding: '3px 9px' }}>{PROJECT_STATUS_BY_KEY[detail.status]?.label}</span>
                   {canEdit && (
                     <select className="fund-input" style={{ width: 'auto', height: 26, fontSize: 11, marginLeft: 'auto' }} value={detail.status} onChange={(e) => patchProject(detail.id, { status: e.target.value })}>
                       {PROJECT_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
@@ -967,7 +968,7 @@ export default function FundProjectsPanel() {
                             </>
                           ) : (
                             <>
-                              {c.member_id ? <Users size={13} style={{ color: '#5B9BFF', flexShrink: 0 }} /> : <HeartHandshake size={13} style={{ color: '#9333EA', flexShrink: 0 }} />}
+                              {c.member_id ? <Users size={13} style={{ color: '#5B9BFF', flexShrink: 0 }} /> : <HeartHandshake size={13} style={{ color: '#1E4FB8', flexShrink: 0 }} />}
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: 12.5, fontWeight: 700, color: tKey }}>{nameOf(c)}</div>
                                 <div style={{ fontSize: 10.5, color: tSub }}>{fmtDate(c.created_at)}{c.description ? ` · ${c.description}` : ''}</div>
